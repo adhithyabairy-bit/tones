@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>TONES | Premium Fashion Retail</title>
+<meta name="description" content="Elevating everyday essentials with premium fabrics and timeless silhouettes. Shop TONES for corduroy shackets, festive kurtas, shirts, and more."/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+<script>
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          primary: "#1A2B44",
+          "background-light": "#F9F7F2",
+          "background-dark": "#121212",
+        },
+        fontFamily: {
+          sans: ["Inter", "sans-serif"],
+          display: ["Playfair Display", "serif"],
+        },
+        borderRadius: { DEFAULT: "0px" },
+      },
+    },
+  };
+</script>
+<style>
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .hero-split { height: 80vh; }
+  @media (max-width: 768px) { .hero-split { height: auto; } }
+
+  /* Cart Drawer */
+  #cart-drawer {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: 420px;
+    max-width: 100vw;
+    background: #fff;
+    z-index: 1000;
+    transform: translateX(100%);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    box-shadow: -8px 0 40px rgba(0,0,0,0.15);
+  }
+  #cart-drawer.open { transform: translateX(0); }
+  #cart-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 999;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  #cart-overlay.open { opacity: 1; pointer-events: all; }
+
+  /* Badge */
+  #cart-badge {
+    position: absolute;
+    top: -6px; right: -6px;
+    background: #1A2B44;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 9999px;
+    width: 18px; height: 18px;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+    transition: transform 0.2s;
+    display: none;
+  }
+
+  /* Toast notification */
+  #cart-toast {
+    position: fixed;
+    bottom: 32px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1A2B44;
+    color: #fff;
+    padding: 12px 28px;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    z-index: 2000;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #cart-toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Cart item row */
+  .cart-item {
+    display: flex;
+    gap: 14px;
+    padding: 18px 0;
+    border-bottom: 1px solid #f1f5f9;
+    animation: fadeIn 0.25s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: none; } }
+  .cart-item img { width: 80px; height: 100px; object-fit: cover; flex-shrink: 0; }
+  .qty-btn {
+    width: 28px; height: 28px;
+    border: 1px solid #e2e8f0;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .qty-btn:hover { background: #f1f5f9; }
+
+  /* Add to Cart btn pulse */
+  .add-btn-anim { animation: pulse-btn 0.3s ease; }
+  @keyframes pulse-btn {
+    0%  { transform: scale(1); }
+    50% { transform: scale(0.95); }
+    100%{ transform: scale(1); }
+  }
+</style>
+</head>
+<body class="bg-background-light text-slate-900 font-sans transition-colors duration-300">
+
+<!-- Cart Overlay -->
+<div id="cart-overlay" onclick="closeCart()"></div>
+
+<!-- ─── CART DRAWER ─── -->
+<div id="cart-drawer" aria-label="Shopping cart" role="dialog">
+  <!-- Header -->
+  <div class="flex items-center justify-between px-6 py-5 border-b border-slate-200 flex-shrink-0">
+    <div>
+      <h2 class="text-lg font-semibold tracking-wide" style="font-family:'Playfair Display',serif">Your Bag</h2>
+      <p class="text-xs text-slate-400 uppercase tracking-widest mt-0.5" id="cart-count-label">0 items</p>
+    </div>
+    <button onclick="closeCart()" class="material-icons text-2xl text-slate-500 hover:text-slate-900 transition-colors">close</button>
+  </div>
+
+  <!-- Items list -->
+  <div class="flex-1 overflow-y-auto px-6 no-scrollbar" id="cart-items-list">
+    <!-- Empty state -->
+    <div id="cart-empty" class="flex flex-col items-center justify-center h-full py-24 text-center">
+      <span class="material-icons text-5xl text-slate-200 mb-4">shopping_bag</span>
+      <p class="text-slate-400 text-sm uppercase tracking-widest">Your bag is empty</p>
+      <button onclick="closeCart()" class="mt-8 border border-slate-300 px-8 py-3 text-xs uppercase tracking-widest hover:bg-slate-50 transition-colors">Continue Shopping</button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div id="cart-footer" class="hidden px-6 py-6 border-t border-slate-200 flex-shrink-0 bg-white">
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-sm text-slate-500 uppercase tracking-widest">Subtotal</span>
+      <span class="text-lg font-semibold" id="cart-subtotal">$0.00</span>
+    </div>
+    <p class="text-xs text-slate-400 mb-6">Shipping & taxes calculated at checkout</p>
+    <button class="w-full bg-primary text-white py-4 text-sm uppercase tracking-[0.2em] font-semibold hover:bg-opacity-90 transition-all mb-3"
+      onclick="alert('Checkout coming soon! 🛒')">Proceed to Checkout</button>
+    <button onclick="closeCart()" class="w-full border border-slate-300 py-3 text-xs uppercase tracking-widest hover:bg-slate-50 transition-colors">Continue Shopping</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="cart-toast">Added to bag ✓</div>
+
+<!-- ─── TOP BANNER ─── -->
+<div class="bg-primary text-white text-[10px] uppercase tracking-[0.2em] py-2 text-center">
+  Free Shipping on Orders Over $150 | Join TONES Family for 10% Off
+</div>
+
+<!-- ─── NAV ─── -->
+<nav class="sticky top-0 z-50 bg-background-light/80 backdrop-blur-md border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+    <div class="flex items-center space-x-8">
+      <a class="text-2xl font-display tracking-widest font-bold" href="#">TONES</a>
+      <div class="hidden md:flex space-x-6 text-sm font-medium uppercase tracking-wider">
+        <a class="hover:text-primary transition-colors" href="#">New Launch</a>
+        <a class="hover:text-primary transition-colors" href="#">Shirts</a>
+        <a class="hover:text-primary transition-colors" href="#">Bottom Wear</a>
+        <a class="hover:text-primary transition-colors" href="#">Exclusive</a>
+      </div>
+    </div>
+    <div class="flex items-center space-x-5">
+      <button class="material-icons text-xl hover:text-primary transition-colors" aria-label="Search">search</button>
+      <button class="material-icons text-xl hover:text-primary transition-colors" aria-label="Wishlist">favorite_border</button>
+      <!-- Cart button with badge -->
+      <button class="relative" id="cart-btn" onclick="openCart()" aria-label="Open shopping cart">
+        <span class="material-icons text-xl hover:text-primary transition-colors">shopping_bag</span>
+        <span id="cart-badge">0</span>
+      </button>
+      <button class="md:hidden material-icons text-xl" aria-label="Menu">menu</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ─── HERO ─── -->
+<section class="hero-split flex flex-col md:flex-row w-full overflow-hidden">
+  <div class="w-full md:w-1/2 relative group overflow-hidden">
+    <img alt="Corduroy Collection Showcase" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+      src="https://lh3.googleusercontent.com/aida-public/AB6AXuA_K5BnndYwewMMM2WTwf-LqiGcJf0kRSyVLURk5ZlM2WQ29W--eGKdOZhq0HbB7BzBPbyoMiUMSwnK-Vr5eYp7OKqndxWT3c7OjMkhzrUBNrbdn5uLWBhf-Id9eTAbVyWnnExUk4lKSb5q9ZeVYC252LXV6zWtdjBggjCUuuAakUH7K2it9Zm5_y77ke23fk6fEJAzL74T2KD_OAo_tN10Pdn8gfaiQVtFj9jA2WvX05Ie25ztkjfZBnQap3uOmV0Y8UtO6c432TN5"/>
+    <div class="absolute inset-0 bg-black/10"></div>
+  </div>
+  <div class="w-full md:w-1/2 bg-primary flex flex-col justify-center px-12 md:px-24 py-16 text-white">
+    <span class="text-sm uppercase tracking-[0.3em] mb-4 opacity-80">Season Essentials</span>
+    <h1 class="text-5xl md:text-7xl font-display mb-8 leading-tight">Fabric of the Moment</h1>
+    <p class="text-lg opacity-70 mb-10 max-w-md font-light leading-relaxed">
+      Crafted in premium corduroy, designed for effortless confidence. Explore our latest arrivals in neutral tones.
+    </p>
+    <div>
+      <a class="inline-block border border-white px-10 py-4 text-sm uppercase tracking-widest hover:bg-white hover:text-primary transition-all duration-300" href="#new-drop">
+        Shop Now
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FEATURED CATEGORIES ─── -->
+<section class="py-20 overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6 mb-12 flex justify-between items-end">
+    <div>
+      <h2 class="text-3xl font-display">Featured Categories</h2>
+      <div class="h-1 w-12 bg-primary mt-4"></div>
+    </div>
+    <div class="flex space-x-2">
+      <button id="cat-prev" class="p-2 border border-slate-300 hover:bg-slate-100 transition-colors" aria-label="Previous">
+        <span class="material-icons text-sm">chevron_left</span>
+      </button>
+      <button id="cat-next" class="p-2 border border-slate-300 hover:bg-slate-100 transition-colors" aria-label="Next">
+        <span class="material-icons text-sm">chevron_right</span>
+      </button>
+    </div>
+  </div>
+  <div class="flex space-x-6 overflow-x-auto no-scrollbar px-6 md:px-[calc((100vw-1280px)/2+24px)] pb-4" id="cat-track">
+    <div class="flex-none w-72 md:w-80 group cursor-pointer">
+      <div class="relative overflow-hidden mb-4 aspect-[4/5]">
+        <img alt="Festive Kurtas Category" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuC8ipuNoO3PNujAQrP7C40FEwTYfpMfAGDKsblcEJtbWbZrEhyNsU_dq-hqne2OI1Jsdj5ZZe-tcLCnRuQYSHCQI20pioPBWmKr4YIY05StkU10p4abboukV-ItnO5B-AUDx95nlMQ-IIPety4jYLhEucSw1uJSqKM2Yo39jjIZpAho0d6j_o7mkQ5PTsNxEPLpyIJFlb8msF3E4KTyvV6ruNfAuvQ4btIbWha3JfnWuZ0Q2DguHyy52jAzDLDTLteQ9Jz-Fgg4-J1w"/>
+        <div class="absolute inset-0 bg-black/5"></div>
+      </div>
+      <h3 class="text-center text-sm uppercase tracking-widest font-semibold group-hover:text-primary transition-colors">Festive Kurtas</h3>
+    </div>
+    <div class="flex-none w-72 md:w-80 group cursor-pointer">
+      <div class="relative overflow-hidden mb-4 aspect-[4/5]">
+        <img alt="Shirts Category" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuCKdoeH2est_QcJ50nQTRXdeas8KnIvh7nv3MjWzVT9m9aBmEpN9TmjW9RY0s4zalRuav_bPHf_WQBgk9Swx1XoKFcqsTaxA-H9DspRaYbRRBbdLS0NmB0uENOWjRHSyf39DMTif7oHHGO65GVV1njiJTxk4orfSiZq11aXO62hkx35Etd37Ui2a89MXe9jxEVooV41egw4pwdNr2SQV-6sHQNDo4cQYOgmKaolD_LSQemQmzqwVdfY8_pweoYBNk8S0Xtl0hVKzJZf"/>
+        <div class="absolute inset-0 bg-black/5"></div>
+      </div>
+      <h3 class="text-center text-sm uppercase tracking-widest font-semibold group-hover:text-primary transition-colors">Shirts</h3>
+    </div>
+    <div class="flex-none w-72 md:w-80 group cursor-pointer">
+      <div class="relative overflow-hidden mb-4 aspect-[4/5]">
+        <img alt="Bottom Wear Category" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuCB8MLMxkCiNzfWmCijUqugbTX7oTtbk-YubslsL-NQ4ij0TVQ8cOy1JIFO5wVi8EzNoKaxxP--sXsLac7RKqPo3YuE2ygpq1cFJOaeoBmtUmen6gY_8bUy7W3Yp4Utl5nCBpvtIk6PnVrKCmkvdaKJVPPfxHgCUcQJkhs_16_iig4XLiG9-vs3BkVJAKRjlexbpKpd_MX51bD8E-hjNqXKEqDk2KHV6dTBqwotWQZwi73Hn-hl5Vb_-o0Amd9O7Q2GUaryaLH9T1JG"/>
+        <div class="absolute inset-0 bg-black/5"></div>
+      </div>
+      <h3 class="text-center text-sm uppercase tracking-widest font-semibold group-hover:text-primary transition-colors">Bottom Wear</h3>
+    </div>
+    <div class="flex-none w-72 md:w-80 group cursor-pointer">
+      <div class="relative overflow-hidden mb-4 aspect-[4/5]">
+        <img alt="Sweatshirts Category" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuAbSb5KJrDkGUuHiJ-fGXdiZ5ZP_SvlwsQTlr2H3xVCOPIQkVa_vumr9FTLGmTIN5ODlTuCi6ZsyGBmaOZPTNSkfSGd9OhGtTOJVb7teQHj4NusGmON2b_ZqP1bNAWcTPFGuhP7Dtt554UFQxFmvAvjCzO2xZ8nz3JPLAHFyPbjLxOjg-t82ovT9NJHbGJzxHbiOvqgOYLye-FBdzMmCvGF1PwM0t46Dy7LDYlOvNO9dWaxkHfG3_sBghHW-zmDT4pPJEyfyWPFRaSJ"/>
+        <div class="absolute inset-0 bg-black/5"></div>
+      </div>
+      <h3 class="text-center text-sm uppercase tracking-widest font-semibold group-hover:text-primary transition-colors">Sweatshirts</h3>
+    </div>
+  </div>
+</section>
+
+<!-- ─── NEW DROP ─── -->
+<section class="py-20 bg-white" id="new-drop">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-16">
+      <h2 class="text-4xl font-display mb-4">New Drop</h2>
+      <p class="text-slate-500 max-w-lg mx-auto">Explore our latest curation of corduroy shackets and minimal essentials.</p>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-8">
+
+      <!-- Product 1 -->
+      <div class="group">
+        <div class="relative overflow-hidden shadow-sm transition-shadow hover:shadow-xl bg-slate-50">
+          <img alt="Mustard Corduroy Shacket" class="w-full aspect-[3/4] object-cover transition-transform duration-500 group-hover:scale-105"
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDz9tvcaXrbM-lgURWbLD1Dl5CMbBXbHYpBbcX2Idg5UoIz77kufGdyZwe24KQRz-H0M_3G-L9GzhcCBrc0LwuuZIXYlA0KORAHloBZtvp3sFAG3_mezw4DqV8yxkoo8HHp_AQWRQAEp4z-obeB-oZrh4iuGu58rHUnohqF-yLMp1a4uAi2wr3AJI5piGTEf_3DOXs9F215RJHpEUzmlP3kAD6c1ohTJJsNGRfJejaSlZRSGyP3X6lTY38PnaURZJcASfij2tAoCGxt"/>
+          <div class="absolute bottom-4 left-4 right-4 translate-y-12 group-hover:translate-y-0 transition-transform duration-300">
+            <button class="w-full bg-primary text-white py-3 text-xs uppercase tracking-widest" id="add-btn-1"
+              onclick="addToCart('Mustard Corduroy Shacket', 89.00, 'https://lh3.googleusercontent.com/aida-public/AB6AXuDz9tvcaXrbM-lgURWbLD1Dl5CMbBXbHYpBbcX2Idg5UoIz77kufGdyZwe24KQRz-H0M_3G-L9GzhcCBrc0LwuuZIXYlA0KORAHloBZtvp3sFAG3_mezw4DqV8yxkoo8HHp_AQWRQAEp4z-obeB-oZrh4iuGu58rHUnohqF-yLMp1a4uAi2wr3AJI5piGTEf_3DOXs9F215RJHpEUzmlP3kAD6c1ohTJJsNGRfJejaSlZRSGyP3X6lTY38PnaURZJcASfij2tAoCGxt', this)">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+        <div class="mt-6 text-center">
+          <h3 class="text-sm font-medium mb-1">Mustard Corduroy Shacket</h3>
+          <p class="text-slate-500 text-sm">$89.00</p>
+        </div>
+      </div>
+
+      <!-- Product 2 -->
+      <div class="group">
+        <div class="relative overflow-hidden shadow-sm transition-shadow hover:shadow-xl bg-slate-50">
+          <img alt="Maroon Corduroy Shacket" class="w-full aspect-[3/4] object-cover transition-transform duration-500 group-hover:scale-105"
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuANVCAeywmhywA-p8vdOB5zuveeameI7W2nDCkf1clokC90vzSapZ74TeGSJEELPGthBwos0EVX3yKM5qIBTcla1KisANXl45_xc2PYCeckj__tu_UdA3q8znKEyIoevbBwhc0GtakJF4W1ACirDJpl1f6gXt5wWXJJbUxS_RQQ7RdcG5GRhQFta0vK8i1gO00UrqEbEfcRT9Ck6hl36xf0FaNcMboYTkNBHEFiaofjPl2EtcTKpHD1ImzLk3bQHE2cGWVlw9heqZuA"/>
+          <div class="absolute bottom-4 left-4 right-4 translate-y-12 group-hover:translate-y-0 transition-transform duration-300">
+            <button class="w-full bg-primary text-white py-3 text-xs uppercase tracking-widest"
+              onclick="addToCart('Maroon Corduroy Shacket', 89.00, 'https://lh3.googleusercontent.com/aida-public/AB6AXuANVCAeywmhywA-p8vdOB5zuveeameI7W2nDCkf1clokC90vzSapZ74TeGSJEELPGthBwos0EVX3yKM5qIBTcla1KisANXl45_xc2PYCeckj__tu_UdA3q8znKEyIoevbBwhc0GtakJF4W1ACirDJpl1f6gXt5wWXJJbUxS_RQQ7RdcG5GRhQFta0vK8i1gO00UrqEbEfcRT9Ck6hl36xf0FaNcMboYTkNBHEFiaofjPl2EtcTKpHD1ImzLk3bQHE2cGWVlw9heqZuA', this)">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+        <div class="mt-6 text-center">
+          <h3 class="text-sm font-medium mb-1">Maroon Corduroy Shacket</h3>
+          <p class="text-slate-500 text-sm">$89.00</p>
+        </div>
+      </div>
+
+      <!-- Product 3 -->
+      <div class="group">
+        <div class="relative overflow-hidden shadow-sm transition-shadow hover:shadow-xl bg-slate-50">
+          <img alt="Navy Blue Corduroy Shacket" class="w-full aspect-[3/4] object-cover transition-transform duration-500 group-hover:scale-105"
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuB1U9y30LGg6DlQASCU9tmWQ2aekQIO4JvzgS6Kde1Rj6TAmCLFZCiog9k00rCpgPaH8agZqKd3XWwbY0_jqpeY0UX_jVTuPYZ7iWLf32aKMr366WmiRjZXkNB61kJ7nffpHSlgpLVIGsV6hcKeIxtG7cEqFLC01SYB_hQqcSXtAleND9fZdMRpumAUwa1WII5I-ggNx8gfSxY96kiRxF9zeFTCiGILi-lx7bIxC7-d_YjphOP4b9f3AHNigzTQztzCxI7bRkWes7nS"/>
+          <div class="absolute bottom-4 left-4 right-4 translate-y-12 group-hover:translate-y-0 transition-transform duration-300">
+            <button class="w-full bg-primary text-white py-3 text-xs uppercase tracking-widest"
+              onclick="addToCart('Navy Blue Corduroy Shacket', 89.00, 'https://lh3.googleusercontent.com/aida-public/AB6AXuB1U9y30LGg6DlQASCU9tmWQ2aekQIO4JvzgS6Kde1Rj6TAmCLFZCiog9k00rCpgPaH8agZqKd3XWwbY0_jqpeY0UX_jVTuPYZ7iWLf32aKMr366WmiRjZXkNB61kJ7nffpHSlgpLVIGsV6hcKeIxtG7cEqFLC01SYB_hQqcSXtAleND9fZdMRpumAUwa1WII5I-ggNx8gfSxY96kiRxF9zeFTCiGILi-lx7bIxC7-d_YjphOP4b9f3AHNigzTQztzCxI7bRkWes7nS', this)">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+        <div class="mt-6 text-center">
+          <h3 class="text-sm font-medium mb-1">Navy Blue Corduroy Shacket</h3>
+          <p class="text-slate-500 text-sm">$89.00</p>
+        </div>
+      </div>
+
+      <!-- Product 4 -->
+      <div class="group">
+        <div class="relative overflow-hidden shadow-sm transition-shadow hover:shadow-xl bg-slate-50">
+          <img alt="Sand Corduroy Shacket" class="w-full aspect-[3/4] object-cover transition-transform duration-500 group-hover:scale-105"
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuAhNkrsqtGiybG2Jnizt63qKrcyv3nhS0pHM03cnh3_ZrL1BW9_q6HxDp6kVqJDBhZ_Y0M6FwDC8K91GSTlgaLnR8is4JJ5BUOhWquonOoWtouYBbEXG7wXhZS9vMpMwmUXe2F5iqPWRf9pI6wUkgKwfuUcHANWIsclFS8kAdCMJyBLXziR_6Qi4CCEz1sDDZoGl4dJlaZlFiMSxMGSe5U_nj1tCSwzd_19jelLgDeNNcNORxUmDby20bjzVu7CtqVCjRas3fj8xPkr"/>
+          <div class="absolute bottom-4 left-4 right-4 translate-y-12 group-hover:translate-y-0 transition-transform duration-300">
+            <button class="w-full bg-primary text-white py-3 text-xs uppercase tracking-widest"
+              onclick="addToCart('Sand Corduroy Shacket', 89.00, 'https://lh3.googleusercontent.com/aida-public/AB6AXuAhNkrsqtGiybG2Jnizt63qKrcyv3nhS0pHM03cnh3_ZrL1BW9_q6HxDp6kVqJDBhZ_Y0M6FwDC8K91GSTlgaLnR8is4JJ5BUOhWquonOoWtouYBbEXG7wXhZS9vMpMwmUXe2F5iqPWRf9pI6wUkgKwfuUcHANWIsclFS8kAdCMJyBLXziR_6Qi4CCEz1sDDZoGl4dJlaZlFiMSxMGSe5U_nj1tCSwzd_19jelLgDeNNcNORxUmDby20bjzVu7CtqVCjRas3fj8xPkr', this)">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+        <div class="mt-6 text-center">
+          <h3 class="text-sm font-medium mb-1">Sand Corduroy Shacket</h3>
+          <p class="text-slate-500 text-sm">$89.00</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ─── FOOTER ─── -->
+<footer class="bg-primary text-white py-20">
+  <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12">
+    <div class="col-span-1">
+      <h4 class="text-2xl font-display mb-6 tracking-widest">TONES</h4>
+      <p class="text-slate-400 text-sm leading-relaxed mb-6">
+        Elevating everyday essentials with premium fabrics and timeless silhouettes. Designed for the modern individual.
+      </p>
+      <div class="flex space-x-4">
+        <a class="opacity-70 hover:opacity-100 transition-opacity" href="#" aria-label="Instagram"><img alt="Instagram" class="w-5 h-5" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBUTKeZg5UAH3oxcyuPgCKlED3pSMpy8iT_BlfEWcNPF1k0uesGTrtQZ4gzB4ArOne1EKJVQzxQXy5cluG4ponVbybnIB2l5hfkEcl8kVaVlskoQNX37kNNmHpk-ZLAoEmqztJBGgnKV7_B4_cYyu80LlEnM2XWvglBGGFYF5lyukyRqLL-ajcI0Fc585YYXs0bc6IBwF3UDMFNqqTqfVflaKDGAqIc7RckuICzFa12D3QO9GS4fGIz_v5IbDXcCVsJnnj8iIUX6Xbg"/></a>
+        <a class="opacity-70 hover:opacity-100 transition-opacity" href="#" aria-label="Facebook"><img alt="Facebook" class="w-5 h-5" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2Gvr4eXTR9G4-U3YDl4Dut2RT_YJjG-HZB2hH-etTNeJLA0Rz8TLWiaS_dde3gH6XED7vAuhMYujF9z9DjamNo632L2czcqCRgAg8PapDk2DyO3XnuNrVIcvYKYyuvVs8nFDbp3m6vzx9VutngyhJW_iDfFs242UvPrJ5LwFBktHYTJcTdKiuFoCCXl1Qr3gzO-qaABLqheo93dNYqkMTWlJTrngpR4TOrAg62weDzbd9mfNrRdSu2pdhvlCSyCUdBurFzd3vQRGl"/></a>
+        <a class="opacity-70 hover:opacity-100 transition-opacity" href="#" aria-label="Twitter"><img alt="Twitter" class="w-5 h-5" src="https://lh3.googleusercontent.com/aida-public/AB6AXuClv2c1g_uhB0qxWaBiNVg-7rQNkcyAt-5QRV-GiTwXIOTJDrUhU8qVQXeBPyDCW_2i_Ud9482pUvHCTyTyhGcn7MUEn0wDkScOEUFsG9-oK7mTDtUna02rErrR704TludgIIzY-bUdM1GWCVmkhvQKUxJwTAjDJ5n081qs6OL3lnA9bu9Mi0kBqHsRqEq9yIsN0bfvNuFVFZ6RH6Uy4c87GCNmxDVT7dmbRmsvFTW0_zF6IhE3eBWn-QMlPjbKHI8-3EMDZeoNd9qc"/></a>
+      </div>
+    </div>
+    <div>
+      <h5 class="text-xs uppercase tracking-[0.2em] font-bold mb-8">Get to Know Us</h5>
+      <ul class="space-y-4 text-sm text-slate-400">
+        <li><a class="hover:text-white transition-colors" href="#">Our Story</a></li>
+        <li><a class="hover:text-white transition-colors" href="#">Contact Us</a></li>
+        <li><a class="hover:text-white transition-colors" href="#">Careers</a></li>
+        <li><a class="hover:text-white transition-colors" href="#">Store Locator</a></li>
+      </ul>
+    </div>
+    <div>
+      <h5 class="text-xs uppercase tracking-[0.2em] font-bold mb-8">Policies</h5>
+      <ul class="space-y-4 text-sm text-slate-400">
+        <li><a class="hover:text-white transition-colors" href="#">Shipping Policy</a></li>
+        <li><a class="hover:text-white transition-colors" href="#">Returns &amp; Exchanges</a></li>
+        <li><a class="hover:text-white transition-colors" href="#">Privacy Policy</a></li>
+        <li><a class="hover:text-white transition-colors" href="#">Terms of Service</a></li>
+      </ul>
+    </div>
+    <div>
+      <h5 class="text-xs uppercase tracking-[0.2em] font-bold mb-8">Newsletter</h5>
+      <p class="text-sm text-slate-400 mb-6">Join for exclusive early access and style inspiration.</p>
+      <form class="relative" onsubmit="handleNewsletter(event, this)">
+        <input class="w-full bg-white/5 border border-white/20 text-white px-4 py-3 focus:border-white focus:outline-none transition-colors text-sm" placeholder="Your Email" type="email" required/>
+        <button type="submit" class="absolute right-4 top-1/2 -translate-y-1/2 material-icons text-white opacity-60 hover:opacity-100">arrow_forward</button>
+      </form>
+    </div>
+  </div>
+  <div class="max-w-7xl mx-auto px-6 mt-20 pt-8 border-t border-white/10 text-center text-xs text-slate-500 uppercase tracking-widest">
+    © 2024 TONES Fashion. All rights reserved.
+  </div>
+</footer>
+
+<!-- ─── NEWSLETTER POPUP ─── -->
+<div class="fixed bottom-8 right-8 z-[100] w-full max-w-sm bg-white shadow-2xl p-0 overflow-hidden border border-slate-200 hidden md:block" id="newsletter-popup">
+  <div class="relative">
+    <button class="absolute top-2 right-2 text-primary hover:rotate-90 transition-transform z-10"
+      onclick="document.getElementById('newsletter-popup').style.display='none'" aria-label="Close popup">
+      <span class="material-icons">close</span>
+    </button>
+    <div class="h-48 bg-slate-100 overflow-hidden">
+      <img alt="Join the family" class="w-full h-full object-cover grayscale"
+        src="https://lh3.googleusercontent.com/aida-public/AB6AXuB9nXSbh3Q6LHXMLQUJM_O67gUW0nDWy5BngrP5mrc6RZ2t0Md26k9BVeLsW9CWBu_hRxpT9ioKXENnefjYGTHfSbME7YwTJx2DvH9-Puh0N_GpBuKrjeWcOwoOMCC8B9adQfZpou49qYVewiavjUHfOllzUUMx7KzmEazKBUMLUbLTF8-uO-0sso3nf3-wmIkAx5BiHjJzPWJtvgXK9mXpqWRhkmfP4fdf8xbqM1r1OzKl_HpJ_KMlHHz0cOP6OdYlOP-wbiaZ9yPt"/>
+    </div>
+    <div class="p-8 text-center">
+      <h4 class="text-2xl font-display mb-2">Join the TONES Family</h4>
+      <p class="text-sm text-slate-500 mb-6">Subscribe for exclusive offers, new arrivals, and style inspiration.</p>
+      <form onsubmit="handleNewsletter(event, this)" class="space-y-3">
+        <input class="w-full px-4 py-3 border border-slate-300 bg-transparent text-sm focus:border-primary focus:outline-none" placeholder="Email Address" type="email" required/>
+        <button type="submit" class="w-full bg-primary text-white py-4 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-opacity-90 transition-all">
+          Sign Up
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ─── SCRIPTS ─── -->
+<script>
+  // ── Cart State ──
+  let cart = []; // [{ id, name, price, img, qty }]
+
+  function generateId(name) {
+    return name.replace(/\s+/g, '-').toLowerCase();
+  }
+
+  // ── Open / Close Drawer ──
+  function openCart() {
+    document.getElementById('cart-drawer').classList.add('open');
+    document.getElementById('cart-overlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeCart() {
+    document.getElementById('cart-drawer').classList.remove('open');
+    document.getElementById('cart-overlay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  // ── Add to Cart ──
+  function addToCart(name, price, img, btn) {
+    const id = generateId(name);
+    const existing = cart.find(i => i.id === id);
+    if (existing) {
+      existing.qty++;
+    } else {
+      cart.push({ id, name, price, img, qty: 1 });
+    }
+    renderCart();
+    showToast(`${name} added to bag`);
+    // Button animation
+    if (btn) {
+      btn.classList.add('add-btn-anim');
+      btn.textContent = '✓ Added';
+      setTimeout(() => {
+        btn.classList.remove('add-btn-anim');
+        btn.textContent = 'Add to Cart';
+      }, 1200);
+    }
+  }
+
+  // ── Change Qty ──
+  function changeQty(id, delta) {
+    const item = cart.find(i => i.id === id);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) {
+      cart = cart.filter(i => i.id !== id);
+    }
+    renderCart();
+  }
+
+  // ── Remove Item ──
+  function removeItem(id) {
+    cart = cart.filter(i => i.id !== id);
+    renderCart();
+  }
+
+  // ── Render ──
+  function renderCart() {
+    const list = document.getElementById('cart-items-list');
+    const empty = document.getElementById('cart-empty');
+    const footer = document.getElementById('cart-footer');
+    const badge = document.getElementById('cart-badge');
+    const countLabel = document.getElementById('cart-count-label');
+    const subtotal = document.getElementById('cart-subtotal');
+
+    const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+    const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
+
+    // Badge
+    if (totalQty > 0) {
+      badge.style.display = 'flex';
+      badge.textContent = totalQty > 99 ? '99+' : totalQty;
+    } else {
+      badge.style.display = 'none';
+    }
+
+    countLabel.textContent = `${totalQty} item${totalQty !== 1 ? 's' : ''}`;
+    subtotal.textContent = `$${totalPrice.toFixed(2)}`;
+
+    if (cart.length === 0) {
+      empty.style.display = 'flex';
+      footer.classList.add('hidden');
+      // Clear any rendered items (keep empty state)
+      Array.from(list.querySelectorAll('.cart-item')).forEach(el => el.remove());
+      return;
+    }
+
+    empty.style.display = 'none';
+    footer.classList.remove('hidden');
+
+    // Re-render items
+    Array.from(list.querySelectorAll('.cart-item')).forEach(el => el.remove());
+
+    cart.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'cart-item';
+      div.innerHTML = `
+        <img src="${item.img}" alt="${item.name}" />
+        <div class="flex-1 flex flex-col justify-between py-1">
+          <div class="flex justify-between items-start gap-2">
+            <p class="text-sm font-medium leading-tight">${item.name}</p>
+            <button onclick="removeItem('${item.id}')" class="text-slate-400 hover:text-red-500 transition-colors flex-shrink-0" aria-label="Remove item">
+              <span class="material-icons text-base">delete_outline</span>
+            </button>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">$${item.price.toFixed(2)} each</p>
+          <div class="flex items-center gap-3 mt-3">
+            <button class="qty-btn" onclick="changeQty('${item.id}', -1)" aria-label="Decrease quantity">−</button>
+            <span class="text-sm font-semibold w-5 text-center">${item.qty}</span>
+            <button class="qty-btn" onclick="changeQty('${item.id}', 1)" aria-label="Increase quantity">+</button>
+            <span class="ml-auto text-sm font-semibold">$${(item.price * item.qty).toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg) {
+    const toast = document.getElementById('cart-toast');
+    toast.textContent = msg + ' ✓';
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  // ── Newsletter ──
+  function handleNewsletter(e, form) {
+    e.preventDefault();
+    const btn = form.querySelector('button[type=submit]');
+    btn.textContent = '✓ Subscribed!';
+    btn.disabled = true;
+    setTimeout(() => {
+      document.getElementById('newsletter-popup').style.display = 'none';
+    }, 1200);
+  }
+
+  // ── Scroll Nav ──
+  window.addEventListener('scroll', () => {
+    const nav = document.querySelector('nav');
+    if (window.scrollY > 50) {
+      nav.classList.add('py-0');
+      nav.classList.remove('py-2');
+    } else {
+      nav.classList.remove('py-0');
+    }
+  });
+
+  // ── Category carousel ──
+  const track = document.getElementById('cat-track');
+  document.getElementById('cat-prev').addEventListener('click', () => {
+    track.scrollBy({ left: -320, behavior: 'smooth' });
+  });
+  document.getElementById('cat-next').addEventListener('click', () => {
+    track.scrollBy({ left: 320, behavior: 'smooth' });
+  });
+
+  // ── Show popup after delay ──
+  setTimeout(() => {
+    const popup = document.getElementById('newsletter-popup');
+    if (popup) popup.classList.remove('hidden');
+  }, 4000);
+
+  // ── Keyboard close ──
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeCart();
+  });
+
+  // Init
+  renderCart();
+</script>
+
+</body>
+</html>
